@@ -59,6 +59,31 @@ Compile
 - `./configure --enable-gtk`
 - `make`
 
+WebAssembly port
+----------------
+
+XBill also runs in the browser. The original C code is compiled to
+WebAssembly with [Emscripten](https://emscripten.org), using a web front
+end (`web.c` and `web/page.js`) in place of GTK, Motif or Athena.
+
+To build it, install Emscripten (`brew install emscripten` on macOS) and run:
+
+```sh
+./web/build.sh
+```
+
+The result goes in `web/dist`. It has to be served over HTTP, as opening
+`index.html` directly from disk won't work:
+
+```sh
+python3 -m http.server -d web/dist 8000
+```
+
+Then open <http://localhost:8000>. High scores are saved in the browser's
+local storage. The command line options above don't apply to this version.
+
+If you have already built a desktop version, run `make distclean` first.
+
 Authors
 -------
 

@@ -23,6 +23,10 @@
 #include "gtk.h"
 #endif
 
+#if USE_WEB
+#include "web.h"
+#endif
+
 static int playing;
 static UI_methods *methods;
 static const char *dialog_strings[DIALOG_MAX + 1];
@@ -74,6 +78,9 @@ static guimap guis[] = {
 #endif
 #ifdef USE_ATHENA
 	{"athena", x11_athena_setmethods},
+#endif
+#ifdef USE_WEB
+	{"web", web_ui_setmethods},
 #endif
 	{NULL, NULL},
 };

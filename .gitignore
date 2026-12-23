@@ -5,3 +5,4 @@ config.h
 config.cache
 config.log
 config.status
+web/dist/

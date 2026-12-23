@@ -22,9 +22,15 @@ Scorelist_read() {
 	int i;
 
 	if (scorefile != NULL) {
-		for (i = 0; i < SCORES; i++)
-			fscanf(scorefile, "%20s%d%d\n", scores[i].name,
+		for (i = 0; i < SCORES; i++) {
+			/* Names are padded to NAMELEN and may contain spaces */
+			int len = NAMELEN;
+			fscanf(scorefile, "%20c%d%d\n", scores[i].name,
 			       &scores[i].level, &scores[i].score);
+			while (len > 0 && scores[i].name[len - 1] == ' ')
+				len--;
+			scores[i].name[len] = 0;
+		}
 		fclose(scorefile);
 	}
 	else {
@@ -83,12 +89,12 @@ Scorelist_recalc(const char *str, int level, int score) {
 void
 Scorelist_update() {
 	char str[500];
-	int i;
-	sprintf(str, "%s\n\n", "High Scores:");
-	sprintf(str, "%s%-*s %6s %7s\n", str, NAMELEN,
+	int i, len;
+	len = sprintf(str, "%s\n\n", "High Scores:");
+	len += sprintf(str + len, "%-*s %6s %7s\n", NAMELEN,
 		"Name", "Level", "Score");
 	for (i = 0; i < SCORES; i++) {
-		sprintf(str, "%s%-*s %6d %7d\n", str, NAMELEN,
+		len += sprintf(str + len, "%-*s %6d %7d\n", NAMELEN,
 			scores[i].name, scores[i].level, scores[i].score);
 	}
 	UI_update_dialog(DIALOG_HIGHSCORE, str);
