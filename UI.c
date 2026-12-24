@@ -38,7 +38,7 @@ static const char *menu_strings[DIALOG_MAX + 1];
 
 void
 UI_restart_timer() {
-	methods->start_timer(200);
+	methods->start_timer(190);
 }
 
 void
