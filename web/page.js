@@ -8,7 +8,9 @@ const XBillPage = {
   canvas: document.getElementById("field"),
   sheet: null,       // the image holding every sprite
   frames: null,      // sprite path -> {x, y, w, h} within the sheet
-  cursors: {},       // cache of generated CSS cursors
+  cursors: {},       // cache of generated cursor pictures
+  cursor: null,      // the cursor picture in use
+  mouse: null,       // mouse position on the canvas, null when outside
   menuItems: {},
 
   async loadSprites() {
@@ -59,7 +61,7 @@ const XBillPage = {
     return c;
   },
 
-  // ---- window, menus and input ----
+  // MARK: ---- window, menus and input ----
 
   makeWindow(size) {
     const canvas = this.canvas;
@@ -79,6 +81,18 @@ const XBillPage = {
       fn(Math.floor((e.clientX - r.left) * size / r.width),
          Math.floor((e.clientY - r.top) * size / r.height));
     };
+    // Runs before the game's own handlers, so the cursor is never out of place.
+    const track = e => {
+      const r = canvas.getBoundingClientRect();
+      this.mouse = e.pointerType !== "mouse" || e.type === "pointerleave"
+        ? null
+        : { x: Math.floor((e.clientX - r.left) * size / r.width),
+            y: Math.floor((e.clientY - r.top) * size / r.height) };
+      if (this.cursor) this.refresh();
+    };
+    for (const type of ["pointerenter", "pointermove", "pointerdown", "pointerleave"])
+      canvas.addEventListener(type, track);
+
     canvas.addEventListener("pointerdown", e => {
       if (e.button !== 0 || !e.isPrimary) return;
       canvas.setPointerCapture(e.pointerId); // see the release even if outside
@@ -127,7 +141,7 @@ const XBillPage = {
     this.menuItems[dialog].disabled = !enabled;
   },
 
-  // ---- drawing ----
+  // MARK: ---- drawing ----
 
   clear() {
     this.ctx.fillStyle = "white";
@@ -137,6 +151,11 @@ const XBillPage = {
 
   refresh() {
     this.screen.drawImage(this.back, 0, 0);
+    if (this.cursor && this.mouse) {
+      const { cursor, mouse } = this;
+      this.screen.drawImage(cursor, mouse.x - (cursor.width >> 1),
+                            mouse.y - (cursor.height >> 1));
+    }
   },
 
   drawImage(name, x, y) {
@@ -154,7 +173,8 @@ const XBillPage = {
     this.ctx.fillText(str, x, y);
   },
 
-  // X cursors are a black bitmap over an optional white mask.
+  // X cursors are a black bitmap over an optional white mask. They are drawn on
+  // the canvas because Chrome drops CSS cursor images on click in an iframe.
   setCursor(name, masked) {
     if (!this.cursors[name]) {
       const f = this.frame(`bitmaps/${name}.xbm`);
@@ -167,13 +187,14 @@ const XBillPage = {
         ctx.drawImage(this.bitmapCanvas(mask, 255), 0, 0);
       }
       ctx.drawImage(this.bitmapCanvas(f, 0), 0, 0);
-      this.cursors[name] =
-        `url(${c.toDataURL()}) ${f.w >> 1} ${f.h >> 1}, pointer`;
+      this.cursors[name] = c;
     }
-    this.canvas.style.cursor = this.cursors[name];
+    this.cursor = this.cursors[name];
+    this.canvas.style.cursor = "none";
+    this.refresh();
   },
 
-  // ---- dialogs ----
+  // MARK: ---- dialogs ----
 
   // Resolves to {ok, value} once the user has answered.
   dialog({ text, pictures, button, cancel, input }) {
@@ -225,7 +246,7 @@ const XBillPage = {
     });
   },
 
-  // ---- scores ----
+  // MARK: ---- scores ----
 
   // Storage can be unavailable (private browsing); the game works without it.
   saveScores(text) {
