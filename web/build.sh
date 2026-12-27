@@ -26,5 +26,7 @@ emcc -O2 -Wall \
 	-o "$out/xbill.js"
 
 cp web/index.html web/style.css web/page.js \
-	spritesheet/xbill-sheet.png spritesheet/xbill-sheet.json "$out/"
+	spritesheet/xbill-sheet.png spritesheet/xbill-sheet.json \
+	spritesheet/AI.png "$out/"
+cp -R spritesheet/wd "$out/"
 echo "Built $out"

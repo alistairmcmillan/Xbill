@@ -4,6 +4,7 @@
 struct Computer {
 	int type;		/* CPU type */
 	int os;			/* current OS */
+	int icon;		/* which of the OS's icons to show */
 	int x, y;		/* location */
 	int busy;		/* is the computer being used? */
 	Bill *stray;

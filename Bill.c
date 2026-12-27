@@ -64,6 +64,7 @@ Bill_enter(Bill **billp) {
 	bill->index = 0;
 	bill->cels = lcels;
 	bill->cargo = OS_WINGDOWS;
+	bill->icon = 0;
 	bill->x_offset = -2;
 	bill->y_offset = -15;
 	bill->target_c = RAND(0, Network_num_computers() - 1);
@@ -119,7 +120,7 @@ move(Bill *bill, int mode) {
 static void
 draw_std(Bill *bill) {
 	if (bill->cargo >= 0)
-		OS_draw(bill->cargo, bill->x + bill->x_offset,
+		OS_draw(bill->cargo, bill->icon, bill->x + bill->x_offset,
 			bill->y + bill->y_offset);
 	UI_draw(bill->cels[bill->index], bill->x, bill->y);
 }
@@ -128,16 +129,16 @@ static void
 draw_at(Bill *bill) {
 	Computer *computer = Network_get_computer(bill->target_c);
 	if (bill->index > 6 && bill->index < 12)
-		OS_draw(0, bill->x + bill->sx, bill->y + bill->sy);
+		OS_draw(OS_WINGDOWS, 0, bill->x + bill->sx, bill->y + bill->sy);
 	if (bill->cargo >= 0)
-		OS_draw(bill->cargo, bill->x + bill->x_offset,
+		OS_draw(bill->cargo, bill->icon, bill->x + bill->x_offset,
 			bill->y + bill->y_offset);
 	UI_draw(bill->cels[bill->index], computer->x, computer->y);
 }
 
 static void
 draw_stray(Bill *bill) {
-	OS_draw(bill->cargo, bill->x, bill->y);
+	OS_draw(bill->cargo, bill->icon, bill->x, bill->y);
 }
 
 void
@@ -196,6 +197,7 @@ update_at(Bill *bill) {
 			bill->cargo = -1;
 		else {
 			bill->cargo = computer->stray->cargo;
+			bill->icon = computer->stray->icon;
 			Horde_remove_bill(computer->stray);
 			computer->stray = NULL;
 		}
@@ -235,6 +237,7 @@ update_at(Bill *bill) {
 			Network_inc_counter(NETWORK_COUNTER_BASE, -1);
 			Network_inc_counter(NETWORK_COUNTER_OFF, 1);
 			bill->cargo = computer->os;
+			bill->icon = computer->icon;
 		}
 		else {
 			bill->x -= 21;

@@ -21,6 +21,7 @@ struct Bill {
 	int target_y;		/* target y position */
 	int target_c;		/* target computer */
 	int cargo;		/* which OS carried */
+	int icon;		/* which of the OS's icons to show */
 	int x_offset;		/* accounts for width differences */
 	int y_offset;		/* 'bounce' factor for OS carried */
 	int sx, sy;		/* used for drawing extra OS during switch */

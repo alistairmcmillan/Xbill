@@ -4,22 +4,73 @@
 
 const SCORES_KEY = "xbill-scores";
 
+const SITES_URL =
+  "https://raw.githubusercontent.com/syxanash/syxanash.github.io/refs/heads/development/src/resources/remote-desktops.json";
+
 const XBillPage = {
   canvas: document.getElementById("field"),
   sheet: null,       // the image holding every sprite
   frames: null,      // sprite path -> {x, y, w, h} within the sheet
   cursors: {},       // cache of generated cursor pictures
+  computers: {},     // computer name -> {image, shift}, from DESKTOPS
+  icons: {},         // OS name -> [{sprite, cursor}, ...] replacing its picture
+  iconIndex: 0,      // which of those to use, set from C before each draw
   cursor: null,      // the cursor picture in use
   mouse: null,       // mouse position on the canvas, null when outside
   menuItems: {},
+
+  // The custom icon to use for a picture, or undefined to use the sheet.
+  customIcon(name) {
+    const list = this.icons[name];
+    return list && list[this.iconIndex % list.length];
+  },
+
+  async loadImage(url) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();              // wait until it can be drawn
+    return img;
+  },
+
+  // Turn an image or canvas into the pictures of an OS.
+  makeIcon(img) {
+    // OS sprites are 28x24. Centre the image in that, at a size which fits
+    // the screens of the computers in DESKTOPS.
+    const c = document.createElement("canvas");
+    c.width = 28;
+    c.height = 24;
+    const scale = Math.min(18 / img.width, 18 / img.height);
+    const w = img.width * scale;
+    const h = img.height * scale;
+    c.getContext("2d").drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+
+    const n = document.createElement("canvas");
+    n.width = c.width;
+    n.height = c.height;
+    const nctx = n.getContext("2d");
+    nctx.filter = "invert(1)";
+    nctx.drawImage(c, 0, 0);
+
+    return {
+      sprite: c,                     // on computers, and carried by Bill
+      cursor: n                      // while you're dragging it
+    };
+  },
 
   async loadSprites() {
     const response = await fetch("xbill-sheet.json");
     if (!response.ok) throw new Error("could not load xbill-sheet.json");
     this.frames = (await response.json()).frames;
-    this.sheet = new Image();
-    this.sheet.src = "xbill-sheet.png";
-    await this.sheet.decode();
+    this.sheet = await this.loadImage("xbill-sheet.png");
+  },
+
+  // The computers, and a logo for each OS until its favicons have loaded.
+  async loadDesktops() {
+    await Promise.all(Object.entries(DESKTOPS).map(async ([os, desktop]) => {
+      const image = await this.loadImage(`wd/${desktop.file}`);
+      this.computers[`${os}cpu`] = { image, shift: desktop.shift ?? 6 };
+      this.icons[os] ??= [this.makeIcon(this.spriteCanvas(this.picture(os)))];
+    }));
   },
 
   frame(path) {
@@ -29,6 +80,10 @@ const XBillPage = {
   },
 
   picture(name) {
+    // These have no picture of their own in the sheet. The game only needs a
+    // size for computers, which is the same for all of them.
+    if (this.computers[name]) name = "toaster";
+    else if (DESKTOPS[name]) name = DESKTOPS[name].logo;
     return this.frame(`pixmaps/${name}.xpm`);
   },
 
@@ -79,15 +134,17 @@ const XBillPage = {
     const send = (fn, e) => {
       const r = canvas.getBoundingClientRect();
       fn(Math.floor((e.clientX - r.left) * size / r.width),
-         Math.floor((e.clientY - r.top) * size / r.height));
+        Math.floor((e.clientY - r.top) * size / r.height));
     };
     // Runs before the game's own handlers, so the cursor is never out of place.
     const track = e => {
       const r = canvas.getBoundingClientRect();
       this.mouse = e.pointerType !== "mouse" || e.type === "pointerleave"
         ? null
-        : { x: Math.floor((e.clientX - r.left) * size / r.width),
-            y: Math.floor((e.clientY - r.top) * size / r.height) };
+        : {
+          x: Math.floor((e.clientX - r.left) * size / r.width),
+          y: Math.floor((e.clientY - r.top) * size / r.height)
+        };
       if (this.cursor) this.refresh();
     };
     for (const type of ["pointerenter", "pointermove", "pointerdown", "pointerleave"])
@@ -154,12 +211,16 @@ const XBillPage = {
     if (this.cursor && this.mouse) {
       const { cursor, mouse } = this;
       this.screen.drawImage(cursor, mouse.x - (cursor.width >> 1),
-                            mouse.y - (cursor.height >> 1));
+        mouse.y - (cursor.height >> 1));
     }
   },
 
   drawImage(name, x, y) {
-    this.blit(this.ctx, this.picture(name), x, y);
+    const computer = this.computers[name];
+    const custom = this.customIcon(name);
+    if (computer) this.ctx.drawImage(computer.image, x - computer.shift, y);
+    else if (custom) this.ctx.drawImage(custom.sprite, x, y);
+    else this.blit(this.ctx, this.picture(name), x, y);
   },
 
   drawLine(x1, y1, x2, y2) {
@@ -176,7 +237,8 @@ const XBillPage = {
   // X cursors are a black bitmap over an optional white mask. They are drawn on
   // the canvas because Chrome drops CSS cursor images on click in an iframe.
   setCursor(name, masked) {
-    if (!this.cursors[name]) {
+    const custom = this.customIcon(name);
+    if (!custom && !this.cursors[name]) {
       const f = this.frame(`bitmaps/${name}.xbm`);
       const c = document.createElement("canvas");
       c.width = f.w;
@@ -189,7 +251,7 @@ const XBillPage = {
       ctx.drawImage(this.bitmapCanvas(f, 0), 0, 0);
       this.cursors[name] = c;
     }
-    this.cursor = this.cursors[name];
+    this.cursor = custom ? custom.cursor : this.cursors[name];
     this.canvas.style.cursor = "none";
     this.refresh();
   },
@@ -265,8 +327,100 @@ const XBillPage = {
 // Emscripten attaches the compiled program to this global.
 var Module = {};
 
+async function getData(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Response status: ${response.status}`);
+    }
+
+    const result = await response.json();
+    return result;
+  } catch (error) {
+    console.error(error.message);
+  }
+}
+
+const favicon = domain =>
+  `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${domain}&size=48`;
+
+const ICONS_PER_OS = 4;
+
+function pickSites(sites) {
+  const picks = {};
+
+  for (const [os, { file }] of Object.entries(DESKTOPS)) {
+    const candidates = sites.filter(site => site.icon === file);
+    if (candidates.length === 0) continue; // keep the logo
+
+    const chosen = [];
+    while (chosen.length < ICONS_PER_OS && candidates.length > 0) {
+      const i = Math.floor(Math.random() * candidates.length);
+      chosen.push(...candidates.splice(i, 1)); // remove it, so no repeats
+    }
+    picks[os] = chosen.map(site => encodeURIComponent(site.url));
+  }
+  return picks;
+}
+
+// MARK: --- data model ---
+
+// The kinds of computer in the game, named as in osname in ../OS.c.
+// file:  its picture in wd/, which is also what "icon" is in the list of sites
+// logo:  sprite to show on it if no favicon could be loaded
+// shift: how far left to draw it, to get its screen behind the favicon
+const DESKTOPS = {
+  win3: { file: "win3.gif", logo: "wingdows" },
+  windows: { file: "windows.gif", logo: "wingdows" },
+  windows_new: { file: "windows_new.png", logo: "wingdows", shift: 11 },
+  windows11: { file: "windows11.gif", logo: "wingdows" },
+  mac: { file: "mac.gif", logo: "apple" },
+  mac_new: { file: "mac_new.gif", logo: "apple" },
+  linux: { file: "linux.gif", logo: "linux" },
+  unix: { file: "unix.gif", logo: "sun" },
+  amiga: { file: "amiga.gif", logo: "palm" },
+  atari: { file: "atari.gif", logo: "palm" },
+  next: { file: "next.gif", logo: "next" },
+  ibm: { file: "IBM.gif", logo: "os2" },
+  obscure: { file: "obscure.gif", logo: "hurd" },
+};
+
+let activeSites = [];   // downloaded once, reused for every new game
+
+// Replace an OS's icons with the ones that load; keep the old if none do.
+async function loadIcons(os, urls) {
+  const results = await Promise.allSettled(urls.map(
+    async url => XBillPage.makeIcon(await XBillPage.loadImage(url))
+  ));
+  const icons = results.filter(r => r.status === "fulfilled").map(r => r.value);
+  if (icons.length > 0) XBillPage.icons[os] = icons;
+  else console.warn(`no icons for ${os}`);
+}
+
+// Give every OS new random favicons. Also called from ../web.c on a new game
+// and between levels.
+function shuffleIcons() {
+  for (const [os, domains] of Object.entries(pickSites(activeSites)))
+    loadIcons(os, domains.map(favicon));
+}
+
+async function loadSiteIcons() {
+  // Local file, so it doesn't depend on the JSON fetch below
+  loadIcons("wingdows", ["AI.png"]);
+
+  const wdgSites = await getData(SITES_URL);
+  if (!wdgSites) return;
+
+  activeSites = wdgSites.filter(site => !site.noFavicon && site.archive === "");
+  shuffleIcons();
+}
+
+loadSiteIcons();
+
+// MARK: --- main ---
+
 // The C main() draws the logo straight away, so sprites have to come first.
-XBillPage.loadSprites().then(() => {
+XBillPage.loadSprites().then(() => XBillPage.loadDesktops()).then(() => {
   const script = document.createElement("script");
   script.src = "xbill.js";
   document.body.append(script);

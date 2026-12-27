@@ -103,6 +103,14 @@ EM_JS(void, js_load_scores, (void), {
 		FS.writeFile("/scores", scores);
 });
 
+EM_JS(void, js_shuffle_icons, (void), {
+	shuffleIcons();
+});
+
+EM_JS(void, js_use_icon, (int icon), {
+	XBillPage.iconIndex = icon;
+});
+
 EM_JS(void, js_quit, (void), {
 	XBillPage.quit();
 });
@@ -310,6 +318,9 @@ web_popup_dialog(int index) {
 		break;
 	}
 
+	if (index == DIALOG_SCORE)
+		js_shuffle_icons();
+
 	dialog_open = 1;
 	ok = js_dialog(text, pict1, pict2, button, hascancel,
 		       hasinput ? input : NULL, sizeof(input));
@@ -324,8 +335,10 @@ web_popup_dialog(int index) {
 	}
 	if (!ok)
 		return;
-	if (index == DIALOG_NEWGAME)
+	if (index == DIALOG_NEWGAME) {
+		js_shuffle_icons();
 		Game_start(1);
+	}
 	else if (index == DIALOG_QUITGAME)
 		js_quit();
 	else if (index == DIALOG_WARPLEVEL) {
@@ -413,6 +426,11 @@ static struct UI_methods web_methods = {
 	web_set_pausebutton,
 	web_update_dialog,
 };
+
+void
+web_use_icon(int icon) {
+	js_use_icon(icon);
+}
 
 void
 web_ui_setmethods(UI_methods **methodsp) {

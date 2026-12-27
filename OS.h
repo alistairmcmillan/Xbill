@@ -9,7 +9,7 @@ void
 OS_load_pix(void);
 
 void
-OS_draw(int index, int x, int y);
+OS_draw(int index, int icon, int x, int y);
 
 int
 OS_width(void);
@@ -18,7 +18,7 @@ int
 OS_height(void);
 
 void
-OS_set_cursor(int index);
+OS_set_cursor(int index, int icon);
 
 int
 OS_randpc(void);

@@ -14,10 +14,23 @@
 #define OS_OFFSET 4			/* offset of screen from 0,0 */
 #define BORDER(size) (size / 10)	/* at least this far from a side */
 
+#ifdef USE_WEB
+/*
+ * The kinds of computer in web/page.js.  Each runs only the OS with the same
+ * index in OS.c, so none of them counts as a PC.
+ */
+static const char *cpuname[] = {"toaster", "win3cpu", "windowscpu",
+				"windows_newcpu", "windows11cpu", "maccpu",
+				"mac_newcpu", "linuxcpu", "unixcpu",
+				"amigacpu", "ataricpu", "nextcpu", "ibmcpu",
+				"obscurecpu"};
+#define MIN_PC 100		/* higher than any index: there are no PCs */
+#else
 #define MIN_PC 6		/* type >= MIN_PC means the computer is a PC */
 
 static const char *cpuname[] = {"toaster", "maccpu", "nextcpu", "sgicpu",
 				"suncpu", "palmcpu", "os2cpu", "bsdcpu"};
+#endif
 
 #define NUM_SYS (sizeof(cpuname) / sizeof(cpuname[0]))
 
@@ -58,6 +71,7 @@ Computer_setup(Computer *computer, int index) {
 	computer->y = y;
 	computer->type = RAND(1, NUM_SYS - 1);
 	computer->os = determineOS(computer);
+	computer->icon = index;
 	computer->busy = 0;
 	computer->stray = NULL;
 	return 1;
@@ -79,7 +93,7 @@ void
 Computer_draw(Computer *computer) {
 	UI_draw(pictures[computer->type], computer->x, computer->y);
 	if (computer->os != OS_OFF)
-		OS_draw(computer->os,
+		OS_draw(computer->os, computer->icon,
 			computer->x + OS_OFFSET, computer->y + OS_OFFSET);
 }
 

@@ -115,7 +115,7 @@ Game_button_press(int x, int y) {
 
 	grabbed = Horde_clicked_stray(x, y);
 	if (grabbed != NULL) {
-		OS_set_cursor(grabbed->cargo);
+		OS_set_cursor(grabbed->cargo, grabbed->icon);
 		return;
 	}
 
@@ -151,6 +151,7 @@ Game_button_release(int x, int y) {
 				counter = NETWORK_COUNTER_OFF;
 			Network_inc_counter(counter, -1);
 			computer->os = grabbed->cargo;
+			computer->icon = grabbed->icon;
 			Horde_remove_bill(grabbed);
 			grabbed = NULL;
 			return;
